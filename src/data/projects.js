@@ -47,9 +47,9 @@ export const PROJECTS = [
     name: 'LaxShobha',
     kind: 'Personal Project',
     year: '2026',
-    desc: 'A digital project for LaxShobha.',
-    stack: [],
-    link: '#work',
+    desc: 'A full-stack e-commerce platform for traditional fashion, built with Next.js and TypeScript, with product management, authentication, collections, and a simple WhatsApp-based ordering flow.',
+    stack: ['Next.js', 'TypeScript'],
+    link: 'https://github.com/DawgyBey/LAXSHOBA',
     cover: '/LaxShobha.png',
     ascii: [
       '┌──────────────────┐',
