@@ -33,14 +33,6 @@ export const PROJECTS = [
     stack: ['Recommender', 'NLP Matching', 'Live Data'],
     link: 'https://github.com/DawgyBey/Incanto',
     cover: '/incanto.png',
-    ascii: [
-      '┌──────────────────┐',
-      '│ ✦ INCANTO ✦      │',
-      '│  query ──► embed │',
-      '│  embed ──► rank  │',
-      '│  rank  ──► gift  │',
-      '└──────────────────┘',
-    ],
   },
   {
     id: 'M_003',
@@ -51,10 +43,5 @@ export const PROJECTS = [
     stack: ['Next.js', 'TypeScript'],
     link: 'https://github.com/DawgyBey/LAXSHOBA',
     cover: '/LaxShobha.png',
-    ascii: [
-      '┌──────────────────┐',
-      '│    LAXSHOBHA     │',
-      '└──────────────────┘',
-    ],
   },
 ]

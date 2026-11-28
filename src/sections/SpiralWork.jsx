@@ -37,36 +37,58 @@ function rng(seed) {
   return () => ((s = (s * 9301 + 49297) % 233280) / 233280)
 }
 
-/** Procedural cover art (no image files needed). */
+/** Procedural cover art — monochrome blueprint tiles to match the site. */
 function paintCover(tile, index) {
   const W = 800, H = 500
   const c = document.createElement('canvas')
   c.width = W; c.height = H
   const g = c.getContext('2d')
   const r = rng(index + 3)
-  const hue = tile.project ? (PROJECTS.indexOf(tile.project) * 140 + 210) % 360 : r() * 360
+  const real = !!tile.project
   const lg = g.createLinearGradient(0, 0, W, H)
-  lg.addColorStop(0, `hsl(${hue}, 90%, ${tile.project ? 38 : 58}%)`)
-  lg.addColorStop(1, `hsl(${(hue + 70) % 360}, 95%, ${tile.project ? 22 : 52}%)`)
+  lg.addColorStop(0, real ? '#1d1d1d' : '#181818')
+  lg.addColorStop(1, '#0e0e0e')
   g.fillStyle = lg
   g.fillRect(0, 0, W, H)
-  for (let i = 0; i < 6; i++) {
-    const x = r() * W, y = r() * H, rad = 120 + r() * 240
+
+  // soft light patches
+  for (let i = 0; i < 3; i++) {
+    const x = r() * W, y = r() * H, rad = 140 + r() * 220
     const rg = g.createRadialGradient(x, y, 0, x, y, rad)
-    const h2 = (hue + r() * 120 - 30 + 360) % 360
-    rg.addColorStop(0, `hsla(${h2}, 100%, ${50 + r() * 25}%, .85)`)
-    rg.addColorStop(1, `hsla(${h2}, 100%, 60%, 0)`)
+    rg.addColorStop(0, `rgba(236,234,229,${0.1 + r() * 0.1})`)
+    rg.addColorStop(1, 'rgba(236,234,229,0)')
     g.fillStyle = rg
     g.fillRect(0, 0, W, H)
   }
-  if (tile.project) {
+  // blueprint grid
+  g.strokeStyle = 'rgba(236,234,229,.07)'
+  g.lineWidth = 1
+  for (let x = 0; x <= W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke() }
+  for (let y = 0; y <= H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke() }
+
+  if (!real) {
+    // wireframe motif: concentric rings + crosshair + node field
+    const cx = W * (0.3 + r() * 0.4), cy = H * (0.3 + r() * 0.4)
+    g.strokeStyle = 'rgba(236,234,229,.35)'
+    for (let i = 1; i <= 4; i++) { g.beginPath(); g.arc(cx, cy, i * (28 + r() * 14), 0, Math.PI * 2); g.stroke() }
+    g.beginPath(); g.moveTo(cx - 190, cy); g.lineTo(cx + 190, cy); g.moveTo(cx, cy - 190); g.lineTo(cx, cy + 190); g.stroke()
+    g.fillStyle = 'rgba(236,234,229,.7)'
+    const pts = []
+    for (let i = 0; i < 9; i++) pts.push([r() * W, r() * H])
+    g.strokeStyle = 'rgba(236,234,229,.18)'
+    pts.forEach((p1, i) => { const p2 = pts[(i + 3) % pts.length]; g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke() })
+    pts.forEach((p1) => { g.beginPath(); g.arc(p1[0], p1[1], 3, 0, Math.PI * 2); g.fill() })
+    g.fillStyle = 'rgba(236,234,229,.45)'
+    g.font = '500 18px "JetBrains Mono", monospace'
+    g.fillText(`epoch_${String(index).padStart(2, '0')} // in_development`, 36, H - 34)
+  } else {
     const p = tile.project
     g.fillStyle = 'rgba(8,8,8,.72)'
     g.fillRect(40, 40, W - 80, H - 80)
-    g.strokeStyle = 'rgba(255,255,255,.35)'
+    g.strokeStyle = 'rgba(236,234,229,.35)'
     g.lineWidth = 2
     g.strokeRect(40, 40, W - 80, H - 80)
-    g.fillStyle = 'rgba(255,255,255,.55)'
+    g.fillStyle = 'rgba(236,234,229,.55)'
     g.font = '500 20px "JetBrains Mono", monospace'
     g.fillText(p.id, 64, 80)
     g.fillStyle = '#eceae5'
@@ -98,7 +120,7 @@ const VERT = /* glsl */ `
 const FRAG = /* glsl */ `
   uniform sampler2D uTex;
   uniform vec2 uCrop;
-  uniform float uVel, uHover;
+  uniform float uVel, uHover, uFocus;
   varying vec2 vUv; varying float vDepth;
   float rbox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q,0.)) + min(max(q.x,q.y),0.) - r; }
   void main() {
@@ -110,7 +132,11 @@ const FRAG = /* glsl */ `
     float d = rbox((vUv - 0.5) * vec2(1.6, 1.0), vec2(0.8, 0.5), 0.07);
     float a = 1.0 - smoothstep(0.0, 0.012, d);
     float fade = (1.0 - smoothstep(12.0, 20.0, vDepth)) * smoothstep(0.6, 2.2, vDepth);
-    c.rgb *= 1.0 + uHover * 0.18;
+    float gray = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+    float colour = clamp(max(uHover, uFocus), 0.0, 1.0);
+    c.rgb = mix(vec3(gray) * 1.04, c.rgb, colour);
+    c.rgb *= 1.0 + uHover * 0.16;
+    c.rgb += (1.0 - smoothstep(0.0, 0.006, abs(d + 0.004))) * 0.32;
     gl_FragColor = vec4(c.rgb, a * fade);
     #include <colorspace_fragment>
   }`
@@ -122,6 +148,7 @@ export default function SpiralWork() {
   const [active, setActive] = useState(0)
   const [hoverLabel, setHoverLabel] = useState('')
   const [progress, setProgress] = useState(0)
+  const [scanning, setScanning] = useState(false)
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) setMode('list')
@@ -132,15 +159,14 @@ export default function SpiralWork() {
     const wrap = canvasWrap.current
     if (!wrap) return
 
-    let renderer
-    try {
-      renderer = new WebGLRenderer({ antialias: true, alpha: true })
-    } catch {
+    const canvas = document.createElement('canvas')
+    const context = canvas.getContext('webgl2', { antialias: true, alpha: true })
+    if (!context) {
       setMode('list')
       return
     }
+    const renderer = new WebGLRenderer({ canvas, context, antialias: true, alpha: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    const canvas = renderer.domElement
     canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y'
     wrap.appendChild(canvas)
 
@@ -168,7 +194,7 @@ export default function SpiralWork() {
         depthWrite: false,
         uniforms: {
           uTex: { value: tex }, uCrop: { value: [1, 1] },
-          uBend: { value: 0.1 }, uVel: { value: 0 }, uHover: { value: 0 }, uTime: { value: 0 },
+          uBend: { value: 0.1 }, uVel: { value: 0 }, uHover: { value: 0 }, uFocus: { value: 0 }, uTime: { value: 0 },
         },
       })
       if (tile.project?.cover) {
@@ -188,7 +214,7 @@ export default function SpiralWork() {
       mesh.scale.setScalar(size)
       mesh.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad * 0.8, -4 - i * GAP)
       mesh.rotation.set(Math.sin(ang) * 0.16, -Math.cos(ang) * 0.18, (r() - 0.5) * 0.22)
-      mesh.userData = { i, tile, base: size, hover: 0, roll: mesh.rotation.z }
+      mesh.userData = { i, tile, base: size, hover: 0, focus: 0, roll: mesh.rotation.z }
       tunnel.add(mesh)
       meshes.push(mesh)
     })
@@ -234,7 +260,7 @@ export default function SpiralWork() {
     io.observe(sectionRef.current)
 
     /* ---- loop ---- */
-    let cur = 0, vel = 0, raf = 0, lastActive = 0, lastLabel = '', lastProg = -1
+    let cur = 0, vel = 0, raf = 0, lastActive = 0, lastLabel = '', lastProg = -1, lastScan = false
     const t0 = performance.now()
     const tick = () => {
       raf = requestAnimationFrame(tick)
@@ -270,6 +296,12 @@ export default function SpiralWork() {
         u.uTime.value = time
         m.userData.hover += ((m.userData.i === hovered ? 1 : 0) - m.userData.hover) * 0.12
         u.uHover.value = m.userData.hover
+        if (m.userData.tile.project) {
+          const depth = 4 + m.userData.i * GAP - tunnel.position.z
+          const f = 1 - clamp(Math.abs(depth - 5) / 4, 0, 1)
+          m.userData.focus += (f - m.userData.focus) * 0.1
+          u.uFocus.value = m.userData.focus
+        }
         m.scale.setScalar(m.userData.base * (1 + m.userData.hover * 0.06))
         m.rotation.z = m.userData.roll - tunnel.rotation.z // keep tiles landscape while the spiral twists
       })
@@ -278,6 +310,10 @@ export default function SpiralWork() {
       let best = 0, bd = 1e9
       realIdx.forEach((ti, k) => { const d = Math.abs(ti - pos); if (d < bd) { bd = d; best = k } })
       if (best !== lastActive) { lastActive = best; setActive(best) }
+      const scan = Math.abs(vel) > 0.12
+      if (scan !== lastScan) { lastScan = scan; setScanning(scan) }
+      camera.position.x += (mouse.x * 0.25 - camera.position.x) * 0.04
+      camera.position.y += (mouse.y * 0.18 - camera.position.y) * 0.04
       const pr = Math.round(cur * 100)
       if (pr !== lastProg) { lastProg = pr; setProgress(pr) }
 
@@ -326,13 +362,19 @@ export default function SpiralWork() {
         {isSpiral ? (
           <>
             <div ref={canvasWrap} className="absolute inset-0 z-0" />
+            <div className="spiral-vignette" aria-hidden="true" />
+
+            <div className="spiral-hud font-mono2">
+              <div><strong>SULAVNEPAL</strong> · SELECTED_WORK.EXE</div>
+              <div>{scanning ? 'SCANNING' : 'WORK ACTIVE'}</div>
+            </div>
 
             {/* info */}
-            <div className="pointer-events-none absolute bottom-8 left-5 z-10 max-w-md md:bottom-12 md:left-10">
+            <div className="pointer-events-none absolute bottom-16 left-5 z-10 max-w-md md:bottom-20 md:left-10">
               <p className="font-mono2 text-[10px] uppercase tracking-[0.25em] text-white/50">
                 {String(active + 1).padStart(2, '0')} / {String(PROJECTS.length).padStart(2, '0')} · {proj.kind} · {proj.year}
               </p>
-              <h3 key={proj.id} className="font-display mt-2 text-4xl font-black uppercase leading-none tracking-tight md:text-6xl" style={{ animation: 'infoIn .6s cubic-bezier(.23,.34,.18,1)' }}>
+              <h3 key={proj.id} className="font-display mt-2 text-4xl font-black uppercase leading-none tracking-tight md:text-6xl" style={{ animation: 'infoIn .9s cubic-bezier(.23,.34,.18,1)' }}>
                 {proj.name}
               </h3>
               <p className="mt-3 hidden text-sm leading-relaxed text-white/60 md:block">{proj.desc}</p>
@@ -341,11 +383,16 @@ export default function SpiralWork() {
               </a>
             </div>
 
-            <div className="font-mono2 pointer-events-none absolute bottom-8 right-5 z-10 text-right text-[10px] uppercase tracking-[0.25em] text-white/50 md:bottom-12 md:right-10">
-              <div className="mb-2 h-px w-24 bg-white/20"><div className="h-px bg-white" style={{ width: `${progress}%` }} /></div>
+            <div className="font-mono2 pointer-events-none absolute bottom-16 right-5 z-10 max-w-[45%] text-right text-[10px] uppercase tracking-[0.25em] text-white/50 md:bottom-20 md:right-10">
               {hoverLabel || 'scroll ↓'}
             </div>
-            <style>{`@keyframes infoIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}`}</style>
+
+            <div className="spiral-progress font-mono2">
+              <span>PROJECT {String(active + 1).padStart(2, '0')} / {String(PROJECTS.length).padStart(2, '0')}</span>
+              <div className="spiral-progress-track"><div className="spiral-progress-bar" style={{ width: `${progress}%` }} /></div>
+              <span>03 // WORK</span>
+            </div>
+            <style>{`@keyframes infoIn{from{opacity:0;transform:translateY(40px);filter:blur(12px)}to{opacity:1;transform:none;filter:blur(0)}}`}</style>
           </>
         ) : (
           <div className="relative z-10 mx-auto max-w-[1400px] px-5 pb-24 pt-12 md:px-10">
