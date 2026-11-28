@@ -44,4 +44,22 @@ export const PROJECTS = [
     link: 'https://github.com/DawgyBey/LAXSHOBA',
     cover: '/LaxShobha.png',
   },
+  {
+    id: 'M_004',
+    name: 'Is It Sarcasm?',
+    kind: 'Personal Project',
+    year: '2026',
+    desc: 'A Flask-based sarcasm detector that uses TF-IDF and Logistic Regression to classify sentences, trained across Reddit, news headlines, tweets, iSarcasmEval, and Sarcasm Corpus V2.',
+    stack: ['Flask', 'Machine Learning', 'HTML'],
+    link: 'https://github.com/DawgyBey/isitsarcasm',
+    cover: '/isitsarcasm.png',
+    ascii: [
+      '┌──────────────────┐',
+      '│  ?  SARCASM  ?   │',
+      '│  text ──► vector │',
+      '│  vector ──► model│',
+      '│  model ──► score │',
+      '└──────────────────┘',
+    ],
+  },
 ]

@@ -39,6 +39,12 @@ const REPOS = [
     note: 'Hackathon ty c',
     url: 'https://github.com/DawgyBey/CodeCartel',
   },
+  {
+    name: 'WingCO',
+    lang: 'JavaScript',
+    note: 'A Chrome extension that turns rough workplace drafts into polished, context-aware messages.',
+    url: 'https://github.com/DawgyBey/WingCO',
+  },
 ]
 
 /* ------------------------------------------------------------------ */
